@@ -19,172 +19,122 @@ The developer ZIP-export APIs described in the technical documentation remain
 local tools. They are no longer the player Debug workflow. See
 [`docs/PRIVATE_DIAGNOSTICS.md`](docs/PRIVATE_DIAGNOSTICS.md).
 
-Launcher Windows open source de **Return of the King (ROTK)**. Il utilise directement un client H1Z1 déjà isolé ou prépare une copie dédiée depuis Steam, affiche les deux dernières actualités publiées sur [rotk.app](https://rotk.app/updates), puis lance le jeu avec la configuration réseau ROTK.
-
+Launcher Windows open source de **Return of the King (ROTK)**. It either uses an existing, isolated H1Z1 client directly or prepares a dedicated copy from a source.
 > [!IMPORTANT]
-> Le dépôt ne contient, ne télécharge et ne redistribue **aucun fichier du client H1Z1**. Il faut disposer d’une copie obtenue légitimement, par exemple via Steam. H1Z1 et les marques associées appartiennent à leurs ayants droit. ROTK est un projet communautaire indépendant, sans affiliation avec Daybreak Game Company.
+> This repository does not contain, download, or redistribute **any H1Z1 client files**. You must possess a legitimately obtained copy—for example, via Steam. H1Z1 and its associated trademarks belong to their respective rights holders. ROTK is an independent community project with no affiliation to Daybreak Game Company.
 
-## Sélection intelligente du client
+## Intelligent Client Selection
 
-Le launcher inspecte le chemin logique et physique sélectionné :
+The launcher inspects the selected logical and physical path:
 
-- un client déjà isolé hors de `Steam`, `SteamLibrary`, `steamapps` et `common` est configuré et utilisé directement ;
-- une installation située sous l’un de ces dossiers sert uniquement de **source de copie** vers un emplacement séparé.
+- If a client is already isolated—meaning it is located outside of `Steam`, `SteamLibrary`, `steamapps`, or `common`—it is configured and used directly.
+- If an installation is located within any of these folders, it serves solely as a **source for copying** to a separate location.
 
-Cette règle évite tout conflit avec la version live sans imposer une nouvelle copie à l’utilisateur qui possède déjà un client Alpha ou une installation indépendante.
+This rule prevents conflicts with the live version of the game, while ensuring that users who already possess an Alpha-era client or an independent installation are not forced to create an unnecessary additional copy.
 
-Le jeu ne peut pas non plus être placé dans le dossier d’installation du launcher (par défaut `C:\Program Files\ROTK Launcher`) ni dans l’un de ses sous-dossiers : chaque mise à jour, réinstallation ou désinstallation du launcher supprime ce dossier entier. Le launcher refuse donc cet emplacement, pour une copie comme pour un client utilisé directement ; l’emplacement proposé par défaut est `C:\Games\ROTK`.
+Furthermore, the game cannot be placed within the launcher’s own installation directory (by default, `C:\Program Files\ROTK Launcher`) or any of its subfolders, as any update, reinstallation, or uninstallation of the launcher would result in the deletion of that entire directory. Consequently, the launcher will reject such a location—whether for a copy or for a client intended for direct use. The default suggested location is `C:\Games\ROTK`.
 
-La validation porte aussi sur le chemin physique afin qu’une jonction ou un lien symbolique ne permette pas de contourner la règle. La copie est écrite directement dans le dossier ROTK choisi : un marqueur `.rotk-install-pending.json` réserve le dossier pendant la copie, les fichiers critiques sont vérifiés en SHA-256, puis `.rotk-installation.json` est écrit en dernier. Une copie annulée ou interrompue reprend là où elle s’est arrêtée.
+The validation process also checks the physical path to ensure that the rule cannot be bypassed through the use of junctions or symbolic links. The copy is written directly into the chosen ROTK folder: a `.rotk-install-pending.json` marker reserves the directory during the copying process, critical files are verified using SHA-256, and finally, a `.rotk-installation.json` file is created. If a copy operation is cancelled or interrupted, it will resume from the point where it left off. A completed installation is stored in `%APPDATA%\ROTK Launcher\config.v1.json`, with a local backup copy. This same canonical path is used by subsequent versions of the launcher; any previously known configuration folders are migrated automatically. The client selector will only reappear if no valid installation has been registered yet.
 
-Une installation terminée est mémorisée dans `%APPDATA%\ROTK Launcher\config.v1.json`, avec une copie de secours locale. Le même chemin canonique est utilisé par les versions suivantes du launcher ; les anciens dossiers de configuration connus sont migrés automatiquement. Le sélecteur du client ne réapparaît que si aucune installation valide n’a encore été enregistrée.
+## Features
 
-## Fonctionnalités
+- Electron/React interface inspired by the visual identity of the ROTK web app;
+- Bilingual interface (English by default), with the chosen language (English/French) saved locally;
+- Displays the two most recent development updates or patch notes published on `rotk.app`;
+- Cover images loaded on demand from `https://rotk.app`;
+- Supports using an existing isolated client or copying one from a Steam installation;
+- Disk space checks, per-file progress tracking, and safe cancellation;
+- Backs up original files before configuration;
+- Launches `H1Z1.exe` without a shell, using a list of arguments generated by the launcher;
+- Requires a launcher key—obtained via a Steam account on `rotk.app`—which is stored in an encrypted state using Windows DPAPI;
+- Exchanges this persistent launcher key over HTTPS for a short-lived, single-use ticket, with strict validation of the returned ROTKID, GameAccountGUID, and SteamID;
+- Uses a session-based Steam mini-gateway bound exclusively to `127.0.0.1` while the game is running; H1Z1 receives only the short-lived ticket, never the persistent key;
+- Includes an open-source `steam_api64.dll` shim, which can be built deterministically using Zig;
+- Features an open-source Vivox 5 proxy that integrates the mandatory "crouch v12" patch, which is verified and repaired before every launch;
+- Implements Electron isolation (via `contextIsolation`, sandboxing, restricted IPC, and filtered external navigation). The `new-server` branch targets the GAME 2 ROTK server `162.19.94.95` and its listeners.
+The `new-server` branch targets the GAME 2 ROTK server at `162.19.94.95` and its login listeners, ranging from `20042` to `20045`. A future signed HTTPS runtime manifest will replace this hardcoded configuration, eliminating the need to expose arbitrary arguments to the renderer.
 
-- interface Electron/React inspirée de l’identité visuelle de la web app ROTK ;
-- interface bilingue, en anglais par défaut, avec choix English/Français mémorisé localement ;
-- affichage des deux derniers dev updates ou patch notes publiés sur `rotk.app` ;
-- images de couverture chargées à la demande depuis `https://rotk.app` ;
-- utilisation directe d’un client déjà isolé ou assistant de copie depuis Steam ;
-- contrôle d’espace disque, progression par fichier et annulation sûre ;
-- sauvegarde des fichiers originaux avant configuration ;
-- lancement de `H1Z1.exe` sans shell, avec une liste d’arguments construite par le launcher ;
-- clé launcher créée depuis le compte Steam sur `rotk.app`, obligatoire avant le lancement et conservée chiffrée avec Windows DPAPI ;
-- échange HTTPS de cette clé durable contre un ticket court à usage unique, avec validation stricte du ROTKID, du GameAccountGUID et du SteamID renvoyés ;
-- mini-gateway Steam de session lié exclusivement à `127.0.0.1` pendant l’exécution du jeu : H1Z1 reçoit uniquement le ticket court, jamais la clé durable ;
-- shim `steam_api64.dll` open source, compilable de façon déterministe avec Zig ;
-- proxy Vivox 5 open source intégrant le patch crouch v12 obligatoire, vérifié et réparé avant chaque lancement ;
-- isolation Electron (`contextIsolation`, sandbox, IPC limité et navigation externe filtrée).
+## Discord Presence
 
-La branche `new-server` cible le serveur GAME 2 ROTK `162.19.94.95` et ses listeners login `20042` à `20045`. Le futur manifeste runtime HTTPS signé remplacera cette configuration bornée sans exposer d’arguments arbitraires au renderer.
+When a session is launched via the launcher, Discord can display
+**ROTK: Return Of the Kill**, the current logo, the elapsed playtime, and buttons for
+**Website** (`https://rotk.app`) and **Discord** (`https://discord.gg/JTr9NHTmCU`).
+The Discord desktop application must be running, and the player must enable
+activity sharing within Discord. No linked accounts or tokens are required.
+The presence status terminates when the game process ends; it remains active if only
+the launcher window is closed, and it will reconnect if Discord is started or restarted later.
+A failure in the Discord application will never prevent the game from launching.
 
-## Présence Discord
+The public Discord application ID is `1557698200842805348`. The name, HTTPS
+logo, and both links are defined in `electron/services/discord-presence.ts`.
 
-Pendant une session lancée depuis le launcher, Discord peut afficher
-**ROTK: Return Of the Kill**, le logo actuel, le temps de jeu et les boutons
-**Website** (`https://rotk.app`) et **Discord** (`https://discord.gg/JTr9NHTmCU`).
-L'application Discord de bureau doit être ouverte et le joueur doit autoriser
-le partage de son activité dans Discord. Aucun compte lié ni token n'est requis.
-La présence s'arrête avec le processus du jeu, reste active si seule la fenêtre
-du launcher est fermée, et se reconnecte si Discord démarre ou redémarre ensuite.
-Une panne de Discord n'empêche jamais le lancement du jeu.
+## Mandatory Crouch Patch
 
-L'application Discord publique est `1557698200842805348`. Le nom, le logo HTTPS
-et les deux liens sont définis dans `electron/services/discord-presence.ts`.
+Launcher version 1.4.2 deploys an ADS-safe crouch hook via its proxy
+`vivoxsdk_x64.dll`. It preserves the original Vivox DLL, installs the
+Vivox 5 runtime, and creates a `rotk-crouch-parity.ini` file within the client.
+These files are verified and repaired during installation, when adopting an
+existing client, prior to attestation, and once more immediately before the game launches.
+The launch will fail if this required state cannot be guaranteed. The hook does not modify `H1Z1.exe` on disk. It is activated only in memory on build BR1315 `1.0.326.439939`, following validation of the file’s SHA-256 hash and its PE header. The experimental camera hook remains disabled; only the validated "crouch" pose weight is replaced, in order to preserve the Morpheme events used by the ADS (Aim Down Sights) system.
 
-## Patch crouch obligatoire
+Version 12 maintains separate transitions for 256 animation networks, detects networks recreated during a handoff, and never replaces a transition that is still active. In the rare event that the cache cannot accommodate a new actor, that specific call will fall back to the native blend rather than modifying a player who is already being animated.
 
-Le launcher 1.4.2 déploie le hook crouch ADS-safe dans son proxy
-`vivoxsdk_x64.dll`. Il préserve la DLL Vivox historique, installe le runtime
-Vivox 5, puis crée `rotk-crouch-parity.ini` dans le client. Ces fichiers sont
-vérifiés et réparés pendant l’installation, lors de l’adoption d’un client
-isolé, avant l’attestation et une seconde fois juste avant le démarrage du jeu.
-Le lancement échoue si cet état ne peut pas être garanti.
+The release sequencing, server lock, and rollback procedures are documented in [`docs/CROUCH_PATCH_ROLLOUT.md`](docs/CROUCH_PATCH_ROLLOUT.md).
 
-Le hook ne modifie pas `H1Z1.exe` sur disque. Il ne s’active qu’en mémoire sur
-le build BR1315 `1.0.326.439939`, après validation du SHA-256 du fichier et de
-l’en-tête PE. Le hook caméra expérimental
-reste désactivé : seul le poids de pose crouch validé est remplacé afin de
-préserver les événements Morpheme utilisés par l’ADS.
+## Asset Repair 1.4.5
 
-La v12 conserve séparément les transitions de 256 réseaux d’animation, détecte
-les réseaux recréés pendant un handoff et ne remplace jamais une transition
-encore active. Si le cache ne peut exceptionnellement pas accepter un nouvel
-acteur, ce seul appel reste sur le blend natif au lieu de modifier un joueur
-déjà animé.
+The 1.4.5 launcher now re-hashes assets distributed as standalone files during every synchronization, even if their file size has not changed. This specifically applies to `Weapons.bnk_pc` and `Weapons_SFX.bnk_pc` from the 1.5.0 feed: both a standard launch and the **Verify Files** option will automatically restore the official copy if it has been replaced by a "vanilla" variant of the same size.
+This specifically applies to `Weapons.bnk_pc` and `Weapons_SFX.bnk_pc` from the 1.5.0 feed: both a standard launch and the **Verify Files** option will automatically restore the official copy if it has been replaced by a "vanilla" variant of the same size.
+Ceci s'applique spécifiquement à `Weapons.bnk_pc` et `Weapons_SFX.bnk_pc` du flux 1.5.0 : un lancement standard et l'option **Vérifier les fichiers** restaureront automatiquement la copie officielle si elle a été remplacée par une variante « vanille » de même taille.
+This specifically covers `Weapons.bnk_pc` and `Weapons_SFX.bnk_pc` from feed 1.5.0:
+Normal launching, as well as **Verify Files**, automatically restores
+the official copy if a vanilla variant of the same size has replaced it.
+Ceci concerne spécifiquement les fichiers `Weapons.bnk_pc` et `Weapons_SFX.bnk_pc` de la version 1.5.0 :
 
-Le séquencement de release, le verrou serveur et le rollback sont documentés
-dans [`docs/CROUCH_PATCH_ROLLOUT.md`](docs/CROUCH_PATCH_ROLLOUT.md).
+Un lancement normal, ainsi que la **vérification des fichiers**, restaurent automatiquement
+la copie officielle si une variante vanilla de même taille l'a remplacée.
 
-## Réparation des assets 1.4.5
 
-Le launcher 1.4.5 re-hashe désormais à chaque synchronisation les assets
-distribués comme fichiers autonomes, même lorsque leur taille n’a pas changé.
-Cela couvre notamment `Weapons.bnk_pc` et `Weapons_SFX.bnk_pc` du feed 1.5.0 :
-le lancement normal comme **Vérifier les fichiers** restaurent automatiquement
-la copie officielle si une variante vanilla de même taille l’a remplacée.
+## Removal of Gameplay Proxy 1.4.3
 
-## Retrait du proxy gameplay 1.4.3
+The 1.4.4 launcher no longer distributes or loads the DirectInput gameplay proxy. During installation, adoption, and prior to each launch, it removes only the official `dinput8.dll` from version 1.4.3, following verification of its file size and SHA-256 hash. Any unknown file, link, or directory bearing that name is never automatically deleted; instead, it prevents the application from launching and triggers an explicit error message.
 
-Le launcher 1.4.4 ne distribue et ne charge plus le proxy DirectInput gameplay.
-Lors d’une installation, d’une adoption et avant chaque attestation/lancement,
-il supprime uniquement le `dinput8.dll` officiel de la 1.4.3 après validation
-de sa taille et de son SHA-256. Un fichier inconnu, un lien ou un répertoire
-portant ce nom n’est jamais supprimé automatiquement et bloque le lancement
-avec une erreur explicite.
+## Asset Repair 1.4.5
 
-## Droits d'exécution Windows
+The 1.4.5 launcher now re-hashes assets distributed as standalone files during every synchronization, even if their file size has not changed. This specifically applies to `Weapons.bnk_pc` and `Weapons_SFX.bnk_pc` from the 1.5.0 feed: both a standard launch and the **Verify files** function will automatically restore the official copy if it has been replaced by a "vanilla" variant of the same size.
 
-Depuis la 2.0.25, le launcher vérifie ses droits administrateur Windows avant
-d'ouvrir une fenêtre, de charger les comptes ou de préparer le jeu. Si les
-droits manquent, la version installée se relance par la demande UAC normale.
-Un refus ferme le launcher ; une erreur de vérification bloque le démarrage.
-La nouvelle instance vérifie à nouveau ses droits, même si elle porte
-l'argument interne de relance. Un terminal de développement Windows doit
-être lancé explicitement en administrateur.
+## Removal of the 1.4.3 Gameplay Proxy
 
-Le manifeste partagé reste `asInvoker` pour les enfants Chromium ; le contrôle
-obligatoire se trouve dans le processus principal. Le sandbox renderer reste
-actif. L'installation reste par machine (`perMachine`, sous `Program Files`).
-H1Z1, lancé par le launcher, hérite de ce jeton administrateur : la capture de
-jeu OBS et le push-to-talk Discord ne fonctionnent que si OBS ou Discord
-tournent eux aussi en administrateur.
+The 1.4.4 launcher no longer distributes or loads the DirectInput gameplay proxy. During installation, adoption, and prior to any attestation or launch, it will only remove the official 1.4.3 `dinput8.dll` file—and only after verifying its file size and SHA-256 hash. Any unknown file, symbolic link, or directory bearing this name will not be automatically deleted; instead, it will block the launch and trigger an explicit error message.
 
-### Historique 2.0.12 à 2.0.15
+## Windows Execution Privileges
 
-La 2.0.12 — publiée sous le numéro 2.0.14 — demandait les droits
-administrateur au démarrage (`requireAdministrator`) pour l'**ancre TPM**
-(issue ROTK-Team/returnoftheking#320 §A) : Windows refuse à un utilisateur
-standard `TPM2_ActivateCredential` et la lecture du certificat de la clé
-d'endossement (EK). Or Chromium lance ses processus GPU, renderer et
-utilitaires comme de nouvelles instances de l'exécutable du launcher, sous des
-jetons restreints par le sandbox : l'exigence du manifeste s'applique à chacun
-de ces enfants. Sur une session qui tourne avec un jeton administrateur
-complet sans dédoublement UAC — le compte `Administrator` intégré, courant sur
-les Windows préinstallés ou « ghostés » — Windows refuse de les créer
-(`GPU process launch failed: error_code=18`, `Renderer process launch-failed`)
-et Chromium abandonne le processus (`GPU process isn't usable. Goodbye.`,
-exception `0x80000003`) : le launcher ne s'ouvrait plus (issue
-ROTK-Team/rotk-launcher#59). `--no-sandbox` le confirme, les enfants reprenant
-alors le jeton du parent ; l'emplacement d'installation n'y est pour rien (une
-copie sous `%LOCALAPPDATA%` échoue de même, les ACL de `Program Files` sont
-celles par défaut). La 2.0.11, `asInvoker`, tournait sur ces mêmes sessions et
-fonctionnait ; rien dans l'application n'intercepte cet abandon, la 2.0.15 y
-revient.
+As of version 2.0.25, the launcher verifies its Windows administrator privileges before opening a window, loading accounts, or preparing the game. If the necessary privileges are missing, the installed version will relaunch, triggering a standard UAC (User Account Control) prompt. Declining the prompt closes the launcher, while a verification error prevents it from starting. The new instance performs its own privilege check, even when launched via the internal relaunch argument. A Windows development terminal must be explicitly launched with administrator privileges.
 
-Dans ces anciennes versions sans élévation, en plus de la clé
-TPM de niveau 1, le launcher crée une clé d'identité dans le TPM
-(`rotk-tpm-aik-v1`, Platform Crypto Provider) et signe le même message ; la
-partie publique de l'EK est lue (`PCP_EKPUB`, accessible sans élévation), le
-certificat EK n'est pas envoyé et l'activation échoue, ce que le serveur
-journalise (`electron/services/tpm-anchor.ts`). À partir de la 2.0.25, ces
-opérations disposent des droits du processus principal élevé ; leurs règles
-de vérification côté serveur restent indépendantes du contrôle de démarrage.
+The shared manifest remains set to `asInvoker` for Chromium child processes; the mandatory privilege check is handled by the main process. The renderer sandbox remains active. Installation continues to be machine-wide (`perMachine`, located under `Program Files`). When launched via the launcher, H1Z1 inherits its administrator token; consequently, OBS game capture and Discord push-to-talk only function if OBS or Discord are also running with administrator privileges.
 
-Tout est en observation : sans TPM ou sans certificat, le lancement se déroule
-exactement comme avant et le serveur ne fait que journaliser. Le launcher
-n'envoie de la clé d'endossement que sa partie publique ; le serveur n'en
-garde qu'un hash à clé et l'émetteur de la chaîne.
+### History: Versions 2.0.12 to 2.0.15
 
-Le démarrage écrit ses étapes dans `%APPDATA%\ROTK Launcher\startup.log` (la
-course précédente dans `startup.previous.log`) : version, création et
-affichage de la fenêtre, services prêts, et les processus enfants qui se
-terminent anormalement avec la raison donnée par Chromium.
+Version 2.0.12—released as 2.0.14—required administrator privileges at startup (`requireAdministrator`) to support the **TPM anchor** (see issue ROTK-Team/returnoftheking#320, §A). Windows denies standard users access to `TPM2_ActivateCredential` and the ability to read the Endorsement Key (EK) certificate. However, Chromium launches its GPU, renderer, and utility processes as new instances of the launcher executable, subject to restrictions imposed by the sandbox; the manifest requirement therefore applies to each of these child processes. In a session running with a full administrator token—such as the built-in `Administrator` account, often found on pre-installed or "ghosted" Windows systems—Windows refuses to create these processes (`GPU process launch failed: error_code=18`, `Renderer process launch-failed`). Chromium then aborts the process (`GPU process isn't usable. Goodbye.`, exception `0x80000003`), causing the launcher to fail to open (issue ROTK-Team/rotk-launcher#59). Using the `--no-sandbox` flag confirms this, as the child processes then inherit the parent's token; the installation location is not the cause (a copy placed in `%LOCALAPPDATA%` fails in the same way, and the ACLs for `Program Files` are set to their defaults). Version 2.0.11, which used `asInvoker`, operated correctly in these same sessions. Nothing in the application intercepts this abandonment; version 2.0.15 reverts to it.
 
-## Authentification du compte joueur
+In these older versions—which lack elevated privileges—the launcher creates an identity key within the TPM (specifically `rotk-tpm-aik-v1`, via the Platform Crypto Provider) in addition to the level 1 TPM key, and signs the same message. The public portion of the Endorsement Key (EK)—referred to as `PCP_EKPUB` and accessible without elevated privileges—is read; however, the EK certificate is not sent, causing the activation to fail—an event logged by the server (`electron/services/tpm-anchor.ts`). From version 2.0.25 onwards, these operations are performed with the elevated privileges of the main process; their server-side verification rules remain independent of the boot-time check.
+Everything is in observation mode: in the absence of a TPM or certificate, the launch process proceeds exactly as it did before, with the server merely logging the events. The launcher sends only the public portion of the endorsement key; the server stores only a keyed hash of this, along with the chain issuer.
 
-Le launcher ne génère aucune identité joueur. L’utilisateur doit se connecter avec Steam sur [rotk.app](https://rotk.app), ouvrir **Avatar → Account settings → ROTK launcher key**, générer sa clé puis la coller dans le launcher. Sans clé hexadécimale valide de 32 caractères, le bouton de lancement ouvre cette procédure au lieu de démarrer H1Z1.
+The startup process records its steps in `%APPDATA%\ROTK Launcher\startup.log` (with the previous run’s logs stored in `startup.previous.log`), including version information, window creation and display, service readiness, and any child processes that terminate abnormally—along with the reason provided by Chromium.
 
-La clé est chiffrée par Electron `safeStorage` — Windows DPAPI sur la plateforme cible — avant son écriture dans `%APPDATA%\ROTK Launcher\player-key.v1.json`. À chaque lancement, elle est envoyée uniquement dans le corps JSON d’un POST HTTPS vers le service de compte. La réponse fournit un ticket éphémère à usage unique ainsi que le ROTKID, le GameAccountGUID, le vrai SteamID et le pseudo validés. Seuls ce ticket et cette identité validée sont ensuite transmis au client ; la clé durable n’apparaît ni dans ses arguments, ni dans `ClientConfig.ini`, ni dans le XML du mini-gateway.
+## Player Account Authentication
 
-## Prérequis de développement
+The launcher does not generate a player identity. Users must log in via Steam at [rotk.app](https://rotk.app), navigate to **Avatar → Account settings → ROTK launcher key**, generate a key, and then paste it into the launcher. If a valid 32-character hexadecimal key is not provided, the launch button will trigger this setup procedure instead of starting H1Z1.
 
-- Windows 10 ou 11 x64 ;
-- Node.js 22 ;
-- npm 10 ou ultérieur ;
-- [Zig 0.15.2](https://ziglang.org/download/0.15.2/) pour reconstruire les DLL natives.
+The key is encrypted using Electron’s `safeStorage` (which utilizes Windows DPAPI on the target platform) before being written to `%APPDATA%\ROTK Launcher\player-key.v1.json`. Upon each launch, the key is sent exclusively within the JSON body of an HTTPS POST request to the account service. The server responds with a one-time, ephemeral ticket, along with the validated ROTKID, GameAccountGUID, actual SteamID, and username. Only this ticket and the validated identity are subsequently passed to the client; the persistent key never appears in the client’s launch arguments, `ClientConfig.ini`, or the mini-gateway XML.
 
-Lancer l’application en développement :
+## Development Prerequisites
+
+- Windows 10 or 11 x64;
+- Node.js 22;
+- npm 10 or later; - [Zig 0.15.2](https://ziglang.org/download/0.15.2/) for rebuilding the native DLLs.
+
+To launch the application in development mode:
 
 ```powershell
 git clone https://github.com/ROTK-Team/rotk-launcher.git
@@ -193,104 +143,89 @@ npm ci
 npm run dev
 ```
 
-Les commandes `dev`, `dev:isolated`, `dist` et `dist:dir` reconstruisent
-automatiquement les proxies Vivox et DirectInput, puis vérifient le runtime
-Vivox officiel avant de démarrer. Un worktree frais ne peut ainsi pas lancer un
-client avec un binaire natif absent ou incohérent.
+The `dev`, `dev:isolated`, `dist`, and `dist:dir` commands automatically rebuild the Vivox and DirectInput proxies, and verify the official Vivox runtime before starting. This ensures that a fresh worktree cannot launch a client with a missing or inconsistent native binary.
 
-Elles restaurent aussi `resources/patches/rotkc.dll`, que le dépôt conserve
-compressé (`rotkc.dll.br`) parce qu’il dépasse la limite GitHub de 100 Mo par
-fichier, et s’arrêtent si son SHA-256 diffère de `rotkc.dll.sha256`.
-`npm run prepare:rotkc` fait cette seule étape.
+These commands also restore `resources/patches/rotkc.dll`—which is kept in the repository in a compressed format (`rotkc.dll.br`) because it exceeds GitHub’s 100 MB-per-file limit—and will halt if its SHA-256 hash does not match the one in `rotkc.dll.sha256`. The `npm run prepare:rotkc` command performs this specific step.
 
-Le mode développeur normal réutilise la configuration du launcher installé. Pour un test volontairement isolé, sans toucher à cette configuration :
+Standard developer mode reuses the configuration of the installed launcher. For a test run in isolation—without altering the current configuration—use:
 
 ```powershell
 npm run dev:isolated
 ```
 
-Si Zig n’est pas dans le `PATH`, le script accepte le chemin explicite de l’exécutable :
+If Zig is not in your `PATH`, you can provide the explicit path to the executable:
 
 ```powershell
 $env:ZIG_EXE = "C:\Tools\zig\zig.exe"
 npm run build:shim
 ```
 
-## Vérifier et construire
+## Verification and Build
 
-La commande principale exécute le typage, les tests et les builds Electron/renderer :
+The primary command handles type checking, testing, and building the Electron/renderer components:
 
 ```powershell
 npm run build
 ```
 
-Pour reconstruire le DLL open source livré avec le launcher :
+To rebuild the open-source DLL included with the launcher:
 
 ```powershell
 npm run build:shim
 Copy-Item native\steamshim\dist\steam_api64.dll resources\patches\steam_api64.dll -Force
 ```
 
-Puis générer une release Windows (signée si un certificat Authenticode est configuré, non signée sinon) :
+Then, generate a Windows release (signed if an Authenticode certificate is configured; otherwise, unsigned):
 
 ```powershell
 npm run dist
 ```
 
-Pour générer uniquement un dossier de prévisualisation local non signé :
+To generate only an unsigned local preview directory:
 
 ```powershell
 npm run dist:dir
 ```
 
-La CI Windows fixe Zig à la version `0.15.2`, compile de façon reproductible le
-shim Steam et le proxy Vivox+crouch, puis compare leurs SHA-256 avant de
-construire l’application. Les artefacts CI utilisent toujours les DLL
-recompilées depuis leurs sources publiques.
+The Windows CI environment locks Zig to version `0.15.2`, performs a reproducible build of the Steam shim and the Vivox+crouch proxy, and compares their SHA-256 hashes before building the application. CI artifacts always utilize DLLs recompiled from their respective public source code.
 
 ## Architecture
 
-| Dossier | Rôle |
+| Directory | Role |
 | --- | --- |
-| `src/` | interface React du launcher |
-| `electron/` | processus principal, preload et services système |
-| `shared/` | contrats TypeScript partagés |
-| `native/steamshim/` | source C et script de build reproductible du shim |
-| `native/vivoxproxy/` | proxy vocal, compatibilité Vivox 5 et hook crouch v12 |
-| `resources/patches/` | DLL open source embarquées dans l’application |
-| `public/branding/` | identité visuelle propre au projet |
-| `tests/` | tests unitaires des règles critiques |
-| `contracts/` | contrats versionnés pour la future configuration OVH signée |
+| `src/` | React interface for the launcher |
+| `electron/` | Main process, preload scripts, and system services |
+| `shared/` | Shared TypeScript contracts |
+| `native/steamshim/` | C source code and reproducible build script for the shim |
+| `native/vivoxproxy/` | Voice proxy, Vivox 5 compatibility, and v12 crouch hook |
+| `resources/patches/` | Open-source DLLs embedded within the application |
+| | `public/branding/` | project-specific visual identity |
+| `tests/` | unit tests for critical rules |
+| `contracts/` | versioned contracts for the future signed OVH configuration |
 
-Le renderer n’accède jamais directement à Node.js. Les sélections de dossiers, la copie, la configuration et le lancement sont exécutés dans le processus principal derrière une API preload volontairement étroite.
+The renderer never accesses Node.js directly. Folder selection, copying, configuration, and launching are all executed within the main process, mediated by a deliberately restricted preload API.
 
-## Flux des actualités
+## News Feed
 
-Le launcher lit la collection publique `publishedUpdates`, limite la réponse aux deux publications les plus récentes et n’accepte pour les couvertures que les URLs HTTPS de l’origine `rotk.app`. Une copie locale du dernier flux valide permet de conserver les actualités déjà consultées en cas de coupure réseau.
+The launcher reads the public `publishedUpdates` collection, limits the response to the two most recent posts, and only accepts HTTPS URLs from the `rotk.app` origin for cover images. A local copy of the latest valid feed ensures that previously viewed news items remain accessible in the event of a network outage.
 
-Les contrôles, états, dates, dialogues système et erreurs connues du launcher sont localisés en anglais et en français. Le titre et le résumé d’une actualité restent affichés dans la langue utilisée par son auteur sur `rotk.app` : le launcher ne traduit pas automatiquement le contenu éditorial distant.
+The launcher’s controls, status indicators, dates, system dialogs, and known error messages are localized in both English and French. The title and summary of a news item are displayed in the language in which they were originally published.
 
-Les captures du jeu ne sont pas versionnées dans ce dépôt. Voir [ASSET_LICENSE.md](ASSET_LICENSE.md).
+Game assets are not version-controlled in this repository. See [ASSET_LICENSE.md](ASSET_LICENSE.md).
 
-## Releases vérifiables
+## Verifiable Releases
 
-Le workflow de release reconstruit les DLL natives restantes depuis leurs sources C,
-exécute les tests, génère l’installateur Windows et publie ses sommes SHA-256
-ainsi qu’une attestation de provenance GitHub. Il refuse notamment un tag
-différent de la version `package.json`, un commit extérieur à `main` ou une
-DLL inattendue dans les artefacts.
+The release workflow rebuilds the remaining native DLLs from their C source code, runs tests, generates the Windows installer, and publishes its SHA-256 checksums along with a GitHub provenance attestation. Specifically, the workflow will reject any tag that does not match the version specified in `package.json`, any commit originating outside the `main` branch, or the presence of any unexpected DLLs among the build artifacts.
 
-La signature Authenticode est optionnelle. Si l’environnement GitHub `release` contient les secrets `WINDOWS_CERTIFICATE_BASE64` et `WINDOWS_CERTIFICATE_PASSWORD` ainsi que la variable `WINDOWS_PUBLISHER_SUBJECT` (le sujet Authenticode exact du certificat), la release est signée et le workflow échoue si l’installateur, l’exécutable principal ou le shim n’a pas une signature valide, horodatée et cohérente avec l’éditeur attendu. Les secrets ne sont exposés qu’aux étapes de détection et de packaging.
+Authenticode signing is optional. If the GitHub `release` environment contains the secrets `WINDOWS_CERTIFICATE_BASE64` and `WINDOWS_CERTIFICATE_PASSWORD`, as well as the variable `WINDOWS_PUBLISHER_SUBJECT` (the exact Authenticode subject of the certificate), the release will be signed. In this case, the workflow will fail if the installer, the main executable, or the shim lacks a valid, timestamped signature that matches the expected publisher. These secrets are exposed only during the detection and packaging stages.
 
-Sans certificat configuré, la release est publiée non signée : le résumé du run l’indique explicitement, et les téléchargements se vérifient via `SHA256SUMS.txt` et l’attestation de provenance GitHub. Windows SmartScreen affichera alors un avertissement « Éditeur inconnu » à l’installation. Un certificat public délivré après validation de l’identité de l’éditeur est nécessaire pour le retirer : un certificat auto-signé n’y change rien. Pour un projet open source, [SignPath Foundation](https://signpath.org/) offre une signature gratuite après candidature.
+If no certificate is configured, the release will be published unsigned; this is explicitly noted in the run summary, and downloads can be verified via `SHA256SUMS.txt` and the GitHub provenance attestation. Consequently, Windows SmartScreen will display an "Unknown Publisher" warning during installation. To remove this warning, a public certificate issued after identity verification of the publisher is required—a self-signed certificate will not suffice. For open-source projects, the [SignPath Foundation](https://signpath.org/) offers free signing services upon application.
 
-## Contribuer et signaler une faille
+## Contributing and Reporting Vulnerabilities
 
-Les contributions sont bienvenues : consultez [CONTRIBUTING.md](CONTRIBUTING.md). Pour une vulnérabilité, n’ouvrez pas d’issue publique et suivez [SECURITY.md](SECURITY.md).
+Contributions are welcome; please refer to [CONTRIBUTING.md](CONTRIBUTING.md). If you discover a vulnerability, please do not open a public issue; instead, follow the instructions in [SECURITY.md](SECURITY.md). ## License
 
-## Licence
-
-Le code du launcher, y compris le shim C, est distribué sous **GNU GPL v3.0 ou ultérieure** (`GPL-3.0-or-later`). Consultez [LICENSE](LICENSE), [ASSET_LICENSE.md](ASSET_LICENSE.md) et [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The launcher code, including the C shim, is distributed under **GNU GPL v3.0 or later** (`GPL-3.0-or-later`). See [LICENSE](LICENSE), [ASSET_LICENSE.md](ASSET_LICENSE.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Vivox runtime distribution
 
